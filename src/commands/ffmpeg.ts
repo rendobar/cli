@@ -62,6 +62,14 @@ function isCompute(value: string): value is Compute {
   return (COMPUTE_MODES as readonly string[]).includes(value);
 }
 
+/** The GPU cards a job can name. The API decides which of them a plan may use. */
+type GpuCard = "l4" | "l40s" | "rtx-pro-6000";
+const GPU_CARDS: readonly GpuCard[] = ["l4", "l40s", "rtx-pro-6000"];
+
+function isGpuCard(value: string): value is GpuCard {
+  return (GPU_CARDS as readonly string[]).includes(value);
+}
+
 interface GlobalFlags {
   json: boolean;
   urlOnly: boolean;
@@ -72,6 +80,7 @@ interface GlobalFlags {
   outputDir: string | null;
   timeout: number;
   compute: Compute | null;
+  gpu: GpuCard | null;
 }
 
 function extractGlobalFlags(): GlobalFlags {
@@ -86,6 +95,7 @@ function extractGlobalFlags(): GlobalFlags {
     outputDir: null,
     timeout: 120,
     compute: null,
+    gpu: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -113,6 +123,15 @@ function extractGlobalFlags(): GlobalFlags {
       }
       flags.compute = val;
       i++;
+    } else if (arg === "--gpu" && i + 1 < argv.length) {
+      const val = argv[i + 1]!; // Guarded by i + 1 < argv.length
+      if (!isGpuCard(val)) {
+        process.stderr.write(pc.red(`  ✗ Invalid --gpu value "${val}". Expected one of: ${GPU_CARDS.join(", ")}.
+`));
+        process.exit(2);
+      }
+      flags.gpu = val;
+      i++;
     }
   }
   return flags;
@@ -123,7 +142,7 @@ export function extractFfmpegArgs(): string[] {
   const ffmpegIdx = argv.indexOf("ffmpeg");
   if (ffmpegIdx === -1) return [];
   const globalFlags = new Set(["--json", "--url-only", "--quiet", "--no-wait", "--no-download"]);
-  const globalFlagsWithValue = new Set(["--timeout", "--output", "--output-dir", "--compute", "--deliver"]);
+  const globalFlagsWithValue = new Set(["--timeout", "--output", "--output-dir", "--compute", "--gpu", "--deliver"]);
   const result: string[] = [];
   for (let i = ffmpegIdx + 1; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -155,7 +174,8 @@ ${pc.bold("Flags:")}
   --quiet             No output, exit code only
   --no-wait           Submit and exit immediately (prints job ID)
   --timeout N         Max execution time in seconds (default: 120, max: 900)
-  --compute <mode>    Run on cpu or gpu hardware (auto, cpu, gpu; gpu needs Pro)
+  --compute <mode>    Run on cpu or gpu hardware (auto, cpu, gpu; gpu needs a paid plan)
+  --gpu <card>        GPU card to start on (l4, l40s, rtx-pro-6000; depends on your plan)
   --deliver <uri>     Also write the output to connected storage, e.g. storage://prod-media/exports (repeatable)
 
 ${pc.dim("Outputs download to your folder by default — like running ffmpeg locally.")}
@@ -229,7 +249,7 @@ export default defineCommand({
         return client.jobs.create(
           {
             type: "ffmpeg",
-            params: { command, timeout: flags.timeout, ...(flags.compute ? { compute: flags.compute } : {}) },
+            params: { command, timeout: flags.timeout, ...(flags.compute ? { compute: flags.compute } : {}), ...(flags.gpu ? { gpu: flags.gpu } : {}) },
             ...(destinations.length > 0 ? { destinations } : {}),
           },
           { signal: controller.signal },
