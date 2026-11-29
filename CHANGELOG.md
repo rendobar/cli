@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/rendobar/cli/compare/v1.14.0...v1.15.0) (2026-11-29)
+
+
+### Features
+
+* **ffmpeg:** add --gpu to name the GPU card a job starts on ([#201](https://github.com/rendobar/cli/issues/201)) ([afa7bfa](https://github.com/rendobar/cli/commit/afa7bfa469ed790c4f1e36cab3f120c12f4f4e83))
+
 ## [1.14.0](https://github.com/rendobar/cli/compare/v1.13.1...v1.14.0) (2026-10-10)
 
 
