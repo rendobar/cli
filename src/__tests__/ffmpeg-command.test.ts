@@ -174,6 +174,18 @@ describe("ffmpeg --compute flag", () => {
   });
 });
 
+describe("--gpu is ours, not ffmpeg's", () => {
+  it("strips the flag and the card from the args sent to the runner", () => {
+    const saved = process.argv;
+    process.argv = ["bun", "rb", "ffmpeg", "-i", "in.mp4", "--gpu", "l40s", "-c:v", "hevc_nvenc", "out.mp4"];
+    try {
+      expect(extractFfmpegArgs()).toEqual(["-i", "in.mp4", "-c:v", "hevc_nvenc", "out.mp4"]);
+    } finally {
+      process.argv = saved;
+    }
+  });
+});
+
 describe("--deliver is ours, not ffmpeg's", () => {
   it("strips the flag and its value from the args sent to the runner", () => {
     const saved = process.argv;
