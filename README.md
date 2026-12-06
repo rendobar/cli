@@ -163,6 +163,7 @@ Commit messages must follow [Conventional Commits](https://www.conventionalcommi
 - **Bugs**: [open an issue](https://github.com/rendobar/cli/issues/new?template=bug.md)
 - **Feature requests**: [open an issue](https://github.com/rendobar/cli/issues/new?template=feature.md)
 - **Docs**: https://rendobar.com/docs/
+- **Service status**: https://status.rendobar.com
 - **Contact**: hello@rendobar.com
 
 ## License
