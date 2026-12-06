@@ -190,7 +190,7 @@ importers:
         version: 1.9.0
       '@rendobar/sdk':
         specifier: ^5.11.0
-        version: 5.19.0
+        version: 5.20.0
       citty:
         specifier: ^0.2.0
         version: 0.2.2
@@ -317,8 +317,8 @@ packages:
     resolution: {integrity: sha512-GsCw/qu92GI0EX6s7fxUi/SG1lmFjG9XZivxxEDZXqztuQKCn5o5wKdz4v005zci0Md7EZzgAwmQLoIEDZoaow==}
     engines: {node: '>=22'}
 
-  '@rendobar/sdk@5.19.0':
-    resolution: {integrity: sha512-nP3URF3LCm/wmCrtdQ1H4PcRHk3hvN4brgBGuxSGOZkRW4TKICdCPvNoy231E7cr+J/zdyArOPWV/CuW60rWqQ==}
+  '@rendobar/sdk@5.20.0':
+    resolution: {integrity: sha512-P/1u/3pSC05eHxtdrFODkLsJzVR5be0KBqYlL5Zrba4GZz8ctMK0kfKlElbEGysgF9BAAPqi5urhaHm9fazXAA==}
     engines: {node: '>=18'}
 
   '@simple-libs/child-process-utils@2.0.0':
@@ -873,7 +873,7 @@ snapshots:
 
   '@conventional-changelog/template@1.3.0': {}
 
-  '@rendobar/sdk@5.19.0':
+  '@rendobar/sdk@5.20.0':
     dependencies:
       partysocket: 1.3.0
       zod: 4.6.7
