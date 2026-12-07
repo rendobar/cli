@@ -15,6 +15,9 @@ permissions:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      prs_created: ${{ steps.release.outputs.prs_created }}
+      prs: ${{ steps.release.outputs.prs }}
     steps:
       # Needed by the "Tag released version" step below (git tag + push).
       # Uses the PAT so the pushed tag triggers cli-binaries.yml — tags pushed
@@ -38,22 +41,6 @@ jobs:
           # We therefore let release-please manage only the version PR +
           # CHANGELOG + manifest, and create the tag ourselves below.
           skip-github-release: true
-
-      # When release-please opens/updates a release PR, auto-merge it once the
-      # required checks pass. Uses the PAT (not GITHUB_TOKEN) so the eventual
-      # squash-merge to main re-triggers this workflow — otherwise the merge
-      # push is attributed to github-actions[bot] and fires nothing.
-      - name: Enable auto-merge on release PR
-        if: steps.release.outputs.pr
-        env:
-          GH_TOKEN: ${{ secrets.ORG_AUTOMATION_PAT }}
-        run: |
-          PR_NUMBER=$(echo '${{ steps.release.outputs.pr }}' | node -e "
-            let d = '';
-            process.stdin.on('data', c => d += c);
-            process.stdin.on('end', () => console.log(JSON.parse(d).number));
-          ")
-          gh pr merge "$PR_NUMBER" --auto --squash --repo "${{ github.repository }}" || true
 
       # When a release PR has just merged (no new PR opened this run), push the
       # tag so cli-binaries.yml builds + publishes, and flip the merged PR's
@@ -89,3 +76,17 @@ jobs:
               --remove-label "autorelease: pending" \
               --add-label "autorelease: tagged" || true
           fi
+
+  # When release-please opens/updates a release PR, auto-merge it once the required
+  # checks pass, unless the release is breaking (notes list breaking changes, or the
+  # major goes up): then it is labelled `breaking` and the owner merges it by hand.
+  # Uses the PAT so the eventual squash-merge to main re-triggers this workflow.
+  automerge:
+    needs: release-please
+    if: needs.release-please.outputs.prs_created == 'true'
+    permissions: {}
+    uses: rendobar/.github/.github/workflows/release-automerge.yml@main
+    with:
+      prs: ${{ needs.release-please.outputs.prs }}
+    secrets:
+      token: ${{ secrets.ORG_AUTOMATION_PAT }}
