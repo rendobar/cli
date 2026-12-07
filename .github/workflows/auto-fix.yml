@@ -1,0 +1,26 @@
+name: auto-fix
+# When CI fails on a Renovate or regeneration PR, rendobar/.github's auto-fix repairs
+# the branch (up to three attempts), then hands the PR to the owner with `needs-owner`.
+on:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+permissions: {}
+jobs:
+  auto-fix:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'renovate/') ||
+       startsWith(github.event.workflow_run.head_branch, 'regenerate/'))
+    # One fix at a time per branch. A queued run is checked against the PR head first.
+    concurrency:
+      group: auto-fix-${{ github.event.workflow_run.head_branch }}
+    uses: rendobar/.github/.github/workflows/auto-fix.yml@main
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+    secrets: inherit
