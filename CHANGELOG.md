@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/rendobar/cli/compare/v1.15.0...v1.15.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* sync the bundled integration prompt with the shorter template ([#208](https://github.com/rendobar/cli/issues/208)) ([7af586b](https://github.com/rendobar/cli/commit/7af586bbcd915fad6a02a53133e8b0d9d5f874d7))
+
 ## [1.15.0](https://github.com/rendobar/cli/compare/v1.14.0...v1.15.0) (2026-11-29)
 
 
