@@ -4,7 +4,7 @@
  * StepRenderer: each step shows spinner → checkmark. Spinner shows
  * elapsed time and optional suffix (machine info, progress %).
  *
- * waitForJob: WebSocket → polls for terminal status, captures machine
+ * waitForJob: the SDK's realtime job stream, falling back to jobs.wait, captures machine
  * context from job.context events and passes to onContext callback.
  */
 import * as path from "node:path";
@@ -224,18 +224,16 @@ export class StepRenderer {
 
 export interface WaitOptions {
   jobId: string;
-  token: string;
-  baseUrl: string;
   client: RendobarClient;
   signal?: AbortSignal;
   onContext?: (ctx: MachineContext) => void;
 }
 
 export async function waitForJob(options: WaitOptions): Promise<ProgressResult> {
-  const { jobId, token, baseUrl, client, signal, onContext } = options;
+  const { jobId, client, signal, onContext } = options;
 
   try {
-    const wsResult = await waitViaWebSocket(jobId, token, baseUrl, signal, onContext);
+    const wsResult = await waitViaRealtime(client, jobId, signal, onContext);
     const job = await client.jobs.get(jobId, { signal });
     return buildResult(wsResult.status, wsResult.machine, job);
   } catch {
@@ -365,10 +363,9 @@ function parseError(raw: unknown): JobError | undefined {
   };
 }
 
-function waitViaWebSocket(
+function waitViaRealtime(
+  client: RendobarClient,
   jobId: string,
-  token: string,
-  baseUrl: string,
   signal?: AbortSignal,
   onContext?: (ctx: MachineContext) => void,
 ): Promise<WsResult> {
@@ -376,85 +373,31 @@ function waitViaWebSocket(
     if (signal?.aborted) { reject(new DOMException("Aborted", "AbortError")); return; }
 
     let settled = false;
-    let reconnectAttempts = 0;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let ws: WebSocket | null = null;
-    let capturedMachine: MachineContext | undefined;
+    let machine: MachineContext | undefined;
 
-    const onAbort = () => { cleanup(); reject(new DOMException("Aborted", "AbortError")); };
-    signal?.addEventListener("abort", onAbort, { once: true });
-
-    const safety = setTimeout(() => {
-      if (!settled) { cleanup(); reject(new Error("Timeout")); }
-    }, 15 * 60 * 1000);
-
-    function cleanup() {
+    const finish = (settle: () => void) => {
       if (settled) return;
       settled = true;
       clearTimeout(safety);
       signal?.removeEventListener("abort", onAbort);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws && ws.readyState !== WebSocket.CLOSED) ws.close();
-    }
+      sub.unsubscribe();
+      settle();
+    };
+    const onAbort = () => finish(() => reject(new DOMException("Aborted", "AbortError")));
+    const safety = setTimeout(() => finish(() => reject(new Error("Timeout"))), 15 * 60 * 1000);
 
-    function connect() {
-      if (settled) return;
-      const wsUrl = baseUrl.replace("https://", "wss://").replace("http://", "ws://");
-      ws = new WebSocket(`${wsUrl}/events/ws/job/${jobId}`, {
-        // @ts-expect-error -- Bun WebSocket accepts headers
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      ws.addEventListener("open", () => {
-        reconnectAttempts = 0;
-        // ws is guaranteed non-null — this callback fires on the socket we just created
-        ws!.send(JSON.stringify({ type: "init", lastEventId: 0 }));
-      });
-
-      ws.addEventListener("message", (evt) => {
-        if (settled || typeof evt.data !== "string") return;
-
-        let raw: unknown;
-        try { raw = JSON.parse(evt.data); } catch { return; }
-        if (!raw || typeof raw !== "object") return;
-        const msg = raw as Record<string, unknown>;
-
-        if (msg.type === "job.context") {
-          if (typeof msg.machine === "string" && typeof msg.cpu === "number" && typeof msg.memory === "number") {
-            capturedMachine = {
-              machine: msg.machine,
-              cpu: msg.cpu,
-              memory: msg.memory,
-              region: typeof msg.region === "string" ? msg.region : undefined,
-            };
-            onContext?.(capturedMachine);
-          }
-        }
-
-        if (msg.type === "job.status" && typeof msg.status === "string") {
-          const status = msg.status;
-          if (status === "complete" || status === "failed" || status === "cancelled") {
-            cleanup();
-            resolve({ status, machine: capturedMachine });
-          }
-        }
-      });
-
-      ws.addEventListener("close", () => {
-        if (settled) return;
-        if (reconnectAttempts < 10) {
-          reconnectTimer = setTimeout(connect, 500 * Math.pow(1.5, reconnectAttempts++));
-        } else {
-          cleanup();
-          reject(new Error("WebSocket unavailable"));
-        }
-      });
-
-      // Error is always followed by close — reconnection handled there
-      ws.addEventListener("error", () => {});
-    }
-
-    connect();
+    const sub = client.realtime.subscribeJob(jobId, {
+      maxRetries: 10,
+      onContext(event) {
+        if (event.cpu === undefined || event.memory === undefined) return;
+        machine = { machine: event.machine, cpu: event.cpu, memory: event.memory, region: event.region };
+        onContext?.(machine);
+      },
+      onComplete: (event) => finish(() => resolve({ status: event.status, machine })),
+      // waitForJob falls back to jobs.wait on any rejection.
+      onConnectionFailed: (error) => finish(() => reject(error)),
+    });
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
