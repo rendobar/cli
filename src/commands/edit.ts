@@ -119,7 +119,7 @@ export default defineCommand({
     }
     const destinations = deliverFlagsOrExit(process.argv);
 
-    const { client, cred, baseUrl } = await openSession();
+    const { client } = await openSession();
     const isTTY = Boolean(process.stderr.isTTY);
     const steps = new StepRenderer({ isTTY, quiet: flags.quiet });
 
@@ -176,11 +176,8 @@ export default defineCommand({
 
       steps.startSpinnerRaw("Queued");
 
-      const token = cred.type === "apikey" ? cred.apiKey : cred.accessToken;
       const result = await waitForJob({
         jobId: job.id,
-        token,
-        baseUrl,
         client,
         signal: controller.signal,
         onContext(ctx) {
