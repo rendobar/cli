@@ -10,7 +10,7 @@
 import * as path from "node:path";
 import * as fs from "node:fs/promises";
 import pc from "picocolors";
-import type { RendobarClient } from "@rendobar/sdk";
+import type { JobSubscription, RendobarClient } from "@rendobar/sdk";
 import { parseDeliveries, type Delivery } from "./deliver.js";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -374,19 +374,22 @@ function waitViaRealtime(
 
     let settled = false;
     let machine: MachineContext | undefined;
+    let safety: ReturnType<typeof setTimeout> | undefined;
+    let sub: JobSubscription | undefined;
 
     const finish = (settle: () => void) => {
       if (settled) return;
       settled = true;
       clearTimeout(safety);
       signal?.removeEventListener("abort", onAbort);
-      sub.unsubscribe();
+      sub?.unsubscribe();
       settle();
     };
     const onAbort = () => finish(() => reject(new DOMException("Aborted", "AbortError")));
-    const safety = setTimeout(() => finish(() => reject(new Error("Timeout"))), 15 * 60 * 1000);
 
-    const sub = client.realtime.subscribeJob(jobId, {
+    // Can throw (no WebSocket, or a token this runtime cannot send): the promise
+    // then rejects before any timer or listener exists, and waitForJob falls back.
+    sub = client.realtime.subscribeJob(jobId, {
       maxRetries: 10,
       onContext(event) {
         if (event.cpu === undefined || event.memory === undefined) return;
@@ -397,6 +400,7 @@ function waitViaRealtime(
       // waitForJob falls back to jobs.wait on any rejection.
       onConnectionFailed: (error) => finish(() => reject(error)),
     });
+    safety = setTimeout(() => finish(() => reject(new Error("Timeout"))), 15 * 60 * 1000);
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
