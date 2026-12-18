@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.2](https://github.com/rendobar/cli/compare/v1.15.1...v1.15.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* do not keep rb running when realtime cannot start ([#223](https://github.com/rendobar/cli/issues/223)) ([01dd14d](https://github.com/rendobar/cli/commit/01dd14dbf5dded62893f1f88bf4b40fe1ba081da))
+
 ## [1.15.1](https://github.com/rendobar/cli/compare/v1.15.0...v1.15.1) (2026-12-07)
 
 
