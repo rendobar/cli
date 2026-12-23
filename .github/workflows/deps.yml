@@ -1,0 +1,22 @@
+name: deps
+# Reviews Renovate PRs against this repo's code with rendobar/.github's dep-review:
+# adapts the code when needed, files new features worth adopting, and fails
+# `dep-review / verdict` on a breaking update so it does not merge. On any other PR
+# its jobs are skipped, which still satisfies the check when it is required.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+concurrency:
+  # Queue, never cancel: a fix commit from the review starts a second run that must
+  # wait for the first one's verdict comment and reuse it.
+  group: deps-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  dep-review:
+    uses: rendobar/.github/.github/workflows/dep-review.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    secrets: inherit
