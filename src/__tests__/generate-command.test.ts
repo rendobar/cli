@@ -30,9 +30,17 @@ describe("parseGenerateFlags", () => {
   it("defaults to null/false for every flag when none are passed", () => {
     expect(parseGenerateFlags([])).toEqual({
       prompt: null, model: null, width: null, height: null, seed: null,
+      count: null, format: null, aspectRatio: null,
       enhance: false, negative: null, guidance: null, steps: null, output: null,
       json: false, quiet: false, noWait: false, urlOnly: false,
     });
+  });
+
+  it("parses --count, --format, --aspect-ratio", () => {
+    const flags = parseGenerateFlags(["--count", "4", "--format", "jpeg", "--aspect-ratio", "16:9"]);
+    expect(flags.count).toBe(4);
+    expect(flags.format).toBe("jpeg");
+    expect(flags.aspectRatio).toBe("16:9");
   });
 
   it("parses --prompt", () => {

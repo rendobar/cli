@@ -95,3 +95,13 @@ describe("parseFloatFlag", () => {
     expect(parseFloatFlag("not-a-number")).toBeNull();
   });
 });
+
+describe("buildGenParams image options", () => {
+  it("forwards count, format and aspectRatio only when set", () => {
+    expect(buildGenParams({ prompt: "x", count: 4, format: "jpeg", aspectRatio: "16:9" })).toEqual({
+      prompt: "x", count: 4, format: "jpeg", aspectRatio: "16:9",
+    });
+    const unset = buildGenParams({ prompt: "x", count: null, format: null, aspectRatio: null });
+    expect(unset).toEqual({ prompt: "x" });
+  });
+});

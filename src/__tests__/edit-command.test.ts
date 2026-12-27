@@ -30,9 +30,18 @@ describe("extractEditArgs", () => {
 describe("parseEditFlags", () => {
   it("defaults to null/empty/false for every flag when none are passed", () => {
     expect(parseEditFlags([])).toEqual({
-      prompt: null, images: [], model: null, seed: null, output: null,
+      prompt: null, images: [], mask: null, model: null, seed: null,
+      count: null, format: null, aspectRatio: null, output: null,
       json: false, quiet: false, noWait: false, urlOnly: false,
     });
+  });
+
+  it("parses --mask, --count, --format, --aspect-ratio", () => {
+    const flags = parseEditFlags(["--mask", "./mask.png", "--count", "3", "--format", "png", "--aspect-ratio", "4:3"]);
+    expect(flags.mask).toBe("./mask.png");
+    expect(flags.count).toBe(3);
+    expect(flags.format).toBe("png");
+    expect(flags.aspectRatio).toBe("4:3");
   });
 
   it("collects repeated --image flags into an ordered array", () => {
