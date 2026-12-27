@@ -17,12 +17,37 @@ export interface ImageFile {
 export interface ImageOutput {
   file?: ImageFile | null;
   files?: ImageFile[] | null;
+  /** `{ requested, produced }` when a set came back short. */
+  data?: unknown;
 }
 
 export function outputImages(out: ImageOutput | null | undefined): ImageFile[] {
   if (!out) return [];
   if (out.file) return [out.file];
   return out.files ?? [];
+}
+
+/** "2 of 4 images finished" for a set that came back short, else null. */
+export function shortSetNote(out: ImageOutput | null | undefined): string | null {
+  const data = out?.data;
+  if (typeof data !== "object" || data === null) return null;
+  const { requested, produced } = data as { requested?: unknown; produced?: unknown };
+  if (typeof requested !== "number" || typeof produced !== "number" || produced >= requested) return null;
+  return `${produced} of ${requested} images finished; the rest stopped (see the job's logs).`;
+}
+
+/**
+ * A warning when `--output`'s extension names another format than the job
+ * writes (`--format`, webp by default), else null. The file would be saved
+ * under a name that lies about its bytes.
+ */
+export function outputFormatWarning(output: string | null, format: string | null): string | null {
+  if (!output) return null;
+  const ext = path.extname(output).slice(1).toLowerCase();
+  if (!ext) return null;
+  const wanted = format ?? "webp";
+  const same = ext === wanted || (ext === "jpg" && wanted === "jpeg");
+  return same ? null : `--output ends in .${ext} but the image will be ${wanted}. Add --format ${ext === "jpg" ? "jpeg" : ext} or rename the file.`;
 }
 
 /** `--output shot.webp` for a set of 3 becomes shot-1.webp, shot-2.webp, shot-3.webp. */
@@ -33,7 +58,7 @@ export function numberedPath(output: string, index: number, total: number): stri
 }
 
 export async function showImages(
-  images: ImageFile[],
+  out: ImageOutput | null | undefined,
   opts: {
     urlOnly: boolean;
     quiet: boolean;
@@ -44,6 +69,9 @@ export async function showImages(
     dashboardLine: string;
   },
 ): Promise<void> {
+  const images = outputImages(out);
+  const note = shortSetNote(out);
+  if (note && !opts.quiet) process.stderr.write(`  ${pc.yellow("!")} ${note}\n`);
   if (opts.urlOnly) {
     for (const image of images) console.log(image.url);
     return;

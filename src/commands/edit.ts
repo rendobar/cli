@@ -19,7 +19,7 @@ import { deliverFlagsOrExit, finishDeliveries } from "../lib/deliver.js";
 import { buildGenParams, parseIntFlag } from "../lib/image-params.js";
 import { isLocalPath, type ParsedInput } from "../lib/parse-ffmpeg-args.js";
 import { uploadLocalFiles } from "../lib/upload.js";
-import { outputImages, showImages } from "../lib/image-output.js";
+import { outputFormatWarning, showImages } from "../lib/image-output.js";
 import { StepRenderer, waitForJob, fmtBytes, type MachineContext } from "../lib/progress.js";
 
 // Schema-level cap (`inputs.images(1, MAX_REF_IMAGES)` in the API's shared job
@@ -133,6 +133,8 @@ export default defineCommand({
       process.exit(2);
     }
     const destinations = deliverFlagsOrExit(process.argv);
+    const formatWarning = outputFormatWarning(flags.output, flags.format);
+    if (formatWarning && !flags.quiet) process.stderr.write(pc.yellow(`  ! ${formatWarning}\n`));
 
     const { client, cred, baseUrl } = await openSession();
     const isTTY = Boolean(process.stderr.isTTY);
@@ -259,7 +261,7 @@ export default defineCommand({
       if (flags.json) { console.log(JSON.stringify(result)); process.exit(exitCode); }
 
       // ── 4. Resolve output ─────────────────────────────────
-      await showImages(outputImages(result.output), {
+      await showImages(result.output, {
         urlOnly: flags.urlOnly,
         quiet: flags.quiet,
         output: flags.output,

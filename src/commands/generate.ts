@@ -16,7 +16,7 @@ import { getDashboardBaseUrl } from "../lib/auth.js";
 import { openSession } from "../lib/session.js";
 import { deliverFlagsOrExit, finishDeliveries } from "../lib/deliver.js";
 import { buildGenParams, parseIntFlag, parseFloatFlag } from "../lib/image-params.js";
-import { outputImages, showImages } from "../lib/image-output.js";
+import { outputFormatWarning, showImages } from "../lib/image-output.js";
 import { StepRenderer, waitForJob, type MachineContext } from "../lib/progress.js";
 
 // ── Flags ──────────────────────────────────────────────────────
@@ -129,6 +129,8 @@ export default defineCommand({
     }
     const prompt = flags.prompt; // narrowed non-null by the check above
     const destinations = deliverFlagsOrExit(process.argv);
+    const formatWarning = outputFormatWarning(flags.output, flags.format);
+    if (formatWarning && !flags.quiet) process.stderr.write(pc.yellow(`  ! ${formatWarning}\n`));
 
     const { client, cred, baseUrl } = await openSession();
     const isTTY = Boolean(process.stderr.isTTY);
@@ -241,7 +243,7 @@ export default defineCommand({
       if (flags.json) { console.log(JSON.stringify(result)); process.exit(exitCode); }
 
       // ── 3. Resolve output ─────────────────────────────────
-      await showImages(outputImages(result.output), {
+      await showImages(result.output, {
         urlOnly: flags.urlOnly,
         quiet: flags.quiet,
         output: flags.output,
