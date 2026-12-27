@@ -45,6 +45,9 @@ describe("outputFormatWarning", () => {
   it("warns when the extension names another format", () => {
     expect(outputFormatWarning("a.png", null)).toMatch(/\.png but the image will be webp/);
     expect(outputFormatWarning("a.webp", "jpeg")).toMatch(/--format webp/);
+    // gif is not a format the API writes, so only renaming is offered.
+    expect(outputFormatWarning("a.gif", null)).toMatch(/Rename the file\.$/);
+    expect(outputFormatWarning("a.gif", null)).not.toMatch(/--format/);
   });
 
   it("accepts a matching extension, jpg for jpeg, and no extension", () => {

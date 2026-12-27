@@ -46,8 +46,10 @@ export function outputFormatWarning(output: string | null, format: string | null
   const ext = path.extname(output).slice(1).toLowerCase();
   if (!ext) return null;
   const wanted = format ?? "webp";
-  const same = ext === wanted || (ext === "jpg" && wanted === "jpeg");
-  return same ? null : `--output ends in .${ext} but the image will be ${wanted}. Add --format ${ext === "jpg" ? "jpeg" : ext} or rename the file.`;
+  const named = ext === "jpg" ? "jpeg" : ext;
+  if (named === wanted) return null;
+  const fix = ["webp", "png", "jpeg"].includes(named) ? `Add --format ${named} or rename the file.` : "Rename the file.";
+  return `--output ends in .${ext} but the image will be ${wanted}. ${fix}`;
 }
 
 /** `--output shot.webp` for a set of 3 becomes shot-1.webp, shot-2.webp, shot-3.webp. */
