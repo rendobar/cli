@@ -10,14 +10,14 @@
  * `parseFfmpegArgs`'s input/output detection.
  */
 import { defineCommand } from "citty";
-import * as path from "node:path";
 import pc from "picocolors";
 import { isApiError } from "@rendobar/sdk";
 import { getDashboardBaseUrl } from "../lib/auth.js";
 import { openSession } from "../lib/session.js";
 import { deliverFlagsOrExit, finishDeliveries } from "../lib/deliver.js";
 import { buildGenParams, parseIntFlag, parseFloatFlag } from "../lib/image-params.js";
-import { StepRenderer, waitForJob, downloadUrlToFile, type MachineContext } from "../lib/progress.js";
+import { outputFormatWarning, showImages } from "../lib/image-output.js";
+import { StepRenderer, waitForJob, type MachineContext } from "../lib/progress.js";
 
 // ── Flags ──────────────────────────────────────────────────────
 
@@ -27,6 +27,9 @@ export interface GenerateFlags {
   width: number | null;
   height: number | null;
   seed: number | null;
+  count: number | null;
+  format: string | null;
+  aspectRatio: string | null;
   enhance: boolean;
   negative: string | null;
   guidance: number | null;
@@ -48,7 +51,7 @@ export function extractGenerateArgs(argv: string[]): string[] {
 export function parseGenerateFlags(args: string[]): GenerateFlags {
   const flags: GenerateFlags = {
     prompt: null, model: null, width: null, height: null, seed: null,
-    enhance: false, negative: null, guidance: null, steps: null, output: null,
+    count: null, format: null, aspectRatio: null, enhance: false, negative: null, guidance: null, steps: null, output: null,
     json: false, quiet: false, noWait: false, urlOnly: false,
   };
   for (let i = 0; i < args.length; i++) {
@@ -58,6 +61,9 @@ export function parseGenerateFlags(args: string[]): GenerateFlags {
     else if (arg === "--width" && i + 1 < args.length) flags.width = parseIntFlag(args[++i]);
     else if (arg === "--height" && i + 1 < args.length) flags.height = parseIntFlag(args[++i]);
     else if (arg === "--seed" && i + 1 < args.length) flags.seed = parseIntFlag(args[++i]);
+    else if (arg === "--count" && i + 1 < args.length) flags.count = parseIntFlag(args[++i]);
+    else if (arg === "--format" && i + 1 < args.length) flags.format = args[++i]!;
+    else if (arg === "--aspect-ratio" && i + 1 < args.length) flags.aspectRatio = args[++i]!;
     else if (arg === "--enhance") flags.enhance = true;
     else if (arg === "--negative" && i + 1 < args.length) flags.negative = args[++i]!;
     else if (arg === "--guidance" && i + 1 < args.length) flags.guidance = parseFloatFlag(args[++i]);
@@ -79,27 +85,31 @@ ${pc.bold("Usage:")} rb generate --prompt <text> [flags]
 
 ${pc.bold("Examples:")}
   rb generate --prompt "a red fox in a snowy forest"
-  rb generate --prompt "cyberpunk city at night" --model premium --width 1024 --height 1024
+  rb generate --prompt "cyberpunk city at night" --model economy --width 1024 --height 1024
   rb generate --prompt "logo mockup, flat vector style" --seed 42 --output logo.webp
+  rb generate --prompt "a red bicycle on a beach" --count 4 --aspect-ratio 16:9 --format jpeg --output bike.jpeg
 
 ${pc.bold("Flags:")}
   --prompt <text>      Text prompt to generate from (required)
-  --model <id|tier>    Model id or tier alias (default: economy; economy, standard, premium)
+  --model <id|tier>    Model id or tier alias (default: premium; economy, standard, premium)
   --width <n>          Output width in pixels
   --height <n>         Output height in pixels
+  --aspect-ratio <r>   Shape instead of width/height: 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 21:9
+  --count <n>          Images to make in one run, 1-10 (seeds seed, seed+1, ...)
+  --format <f>         webp (default), png or jpeg
   --seed <n>           Seed for reproducible output
   --enhance            Let the model expand/enhance your prompt
   --negative <text>    Negative prompt -- what to avoid
   --guidance <n>       Guidance / CFG scale
   --steps <n>          Diffusion steps
-  --output <path>      Also download the generated image to this local path
+  --output <path>      Also download the image to this path (a set saves name-1.ext, name-2.ext, ...)
   --json               Output full JSON result to stdout
   --quiet              No output, exit code only
   --no-wait            Submit and exit immediately (prints job ID)
   --url-only           Print the result URL only, download nothing
   --deliver <uri>      Also write the output to connected storage, e.g. storage://prod-media/exports (repeatable)
 
-${pc.dim("Always prints the generated image's URL; add --output to also save it locally.")}
+${pc.dim("Always prints each generated image's URL; add --output to also save them locally.")}
 ${pc.dim("Full model list: see `GET /models?job=image.generate` -- not hardcoded here, it drifts.")}
 `);
 }
@@ -119,6 +129,8 @@ export default defineCommand({
     }
     const prompt = flags.prompt; // narrowed non-null by the check above
     const destinations = deliverFlagsOrExit(process.argv);
+    const formatWarning = outputFormatWarning(flags.output, flags.format);
+    if (formatWarning && !flags.quiet) process.stderr.write(pc.yellow(`  ! ${formatWarning}\n`));
 
     const { client } = await openSession();
     const isTTY = Boolean(process.stderr.isTTY);
@@ -145,6 +157,9 @@ export default defineCommand({
         width: flags.width,
         height: flags.height,
         seed: flags.seed,
+        count: flags.count,
+        format: flags.format,
+        aspectRatio: flags.aspectRatio,
         enhance: flags.enhance,
         negative: flags.negative,
         guidance: flags.guidance,
@@ -225,36 +240,15 @@ export default defineCommand({
       if (flags.json) { console.log(JSON.stringify(result)); process.exit(exitCode); }
 
       // ── 3. Resolve output ─────────────────────────────────
-      const out = result.output;
-      const file = out?.file ?? null;
-      const url = file?.url;
-      const dashboardLine = `    ${pc.dim(`${getDashboardBaseUrl()}/jobs/${job.id}`)}\n`;
-
-      if (flags.urlOnly) {
-        if (url) console.log(url);
-        process.exit(exitCode);
-      }
-
-      if (!url) {
-        // No file in output (unexpected) -- point at the dashboard.
-        if (!flags.quiet && isTTY) process.stderr.write(`\n${dashboardLine}`);
-        process.exit(exitCode);
-      }
-
-      // Always print the URL -- pipeable, and the default way to get the result.
-      if (!flags.quiet) console.log(url);
-
-      if (flags.output) {
-        const outputPath = path.resolve(flags.output);
-        await steps.step("Saving", async () => downloadUrlToFile(url, outputPath, controller.signal));
-
-        if (!flags.quiet && isTTY) {
-          const dims = file.meta?.width && file.meta?.height ? ` ${pc.dim(`${file.meta.width}×${file.meta.height}`)}` : "";
-          process.stderr.write(`\n  ${pc.green("→")} ${pc.bold(path.relative(process.cwd(), outputPath) || flags.output)}${dims}\n`);
-        }
-      }
-
-      if (!flags.quiet && isTTY) process.stderr.write(dashboardLine);
+      await showImages(result.output, {
+        urlOnly: flags.urlOnly,
+        quiet: flags.quiet,
+        output: flags.output,
+        isTTY,
+        steps,
+        signal: controller.signal,
+        dashboardLine: `    ${pc.dim(`${getDashboardBaseUrl()}/jobs/${job.id}`)}\n`,
+      });
       process.exit(exitCode);
 
     } catch (err) {
