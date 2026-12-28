@@ -85,13 +85,13 @@ ${pc.bold("Usage:")} rb generate --prompt <text> [flags]
 
 ${pc.bold("Examples:")}
   rb generate --prompt "a red fox in a snowy forest"
-  rb generate --prompt "cyberpunk city at night" --model premium --width 1024 --height 1024
+  rb generate --prompt "cyberpunk city at night" --model economy --width 1024 --height 1024
   rb generate --prompt "logo mockup, flat vector style" --seed 42 --output logo.webp
   rb generate --prompt "a red bicycle on a beach" --count 4 --aspect-ratio 16:9 --format jpeg --output bike.jpeg
 
 ${pc.bold("Flags:")}
   --prompt <text>      Text prompt to generate from (required)
-  --model <id|tier>    Model id or tier alias (default: economy; economy, standard, premium)
+  --model <id|tier>    Model id or tier alias (default: premium; economy, standard, premium)
   --width <n>          Output width in pixels
   --height <n>         Output height in pixels
   --aspect-ratio <r>   Shape instead of width/height: 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 21:9
