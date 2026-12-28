@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/rendobar/cli/compare/v1.15.2...v1.16.0) (2026-12-28)
+
+
+### Features
+
+* image sets, formats, ratios and masks in rb generate and rb edit ([#232](https://github.com/rendobar/cli/issues/232)) ([1614d8d](https://github.com/rendobar/cli/commit/1614d8d1c9a64dcecd4e7425d56a02ee2e751364))
+
 ## [1.15.2](https://github.com/rendobar/cli/compare/v1.15.1...v1.15.2) (2026-12-18)
 
 
