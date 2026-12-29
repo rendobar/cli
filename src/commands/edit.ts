@@ -93,7 +93,7 @@ ${pc.bold("Flags:")}
   --prompt <text>      Edit instruction (required)
   --image <url|path>   Image to edit -- repeatable, 1-${MAX_IMAGES} (required); local paths are uploaded first
   --mask <url|path>    Change only the white area of the first image (black stays, grey blends); local paths are uploaded first
-  --model <id|tier>    Model id or tier alias (default: economy; economy, standard, premium)
+  --model <id|tier>    Model id or tier alias (default: qwen-image-2.1-turbo; economy, standard, premium)
   --aspect-ratio <r>   Output shape: 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 21:9 (not with --mask)
   --count <n>          Variations to make in one run, 1-10 (seeds seed, seed+1, ...)
   --format <f>         webp (default), png or jpeg

@@ -91,7 +91,7 @@ ${pc.bold("Examples:")}
 
 ${pc.bold("Flags:")}
   --prompt <text>      Text prompt to generate from (required)
-  --model <id|tier>    Model id or tier alias (default: premium; economy, standard, premium)
+  --model <id|tier>    Model id or tier alias (default: qwen-image-2.1-turbo; economy, standard, premium)
   --width <n>          Output width in pixels
   --height <n>         Output height in pixels
   --aspect-ratio <r>   Shape instead of width/height: 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 21:9

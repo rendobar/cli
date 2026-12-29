@@ -4,7 +4,7 @@
  * Both commands submit to the same base image-job param shape (`GEN_BASE_PARAMS`
  * in the API's shared job registry): `prompt`, an optional `model` (tier alias
  * `economy`/`standard`/`premium` or a pinned model id -- the API defaults to
- * `premium` for generate and `economy` for edit when omitted, so the CLI never
+ * `qwen-image-2.1-turbo` for both when omitted, so the CLI never
  * sends a default itself), optional
  * `width`/`height`/`seed`/`count`/`format`/`aspectRatio`, and an `enhancePrompt`
  * boolean. `rb generate` additionally exposes the model-dependent extras
